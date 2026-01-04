@@ -1,0 +1,363 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>十年 - 音乐播放器</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdn.jsdelivr.net/npm/font-awesome@4.7.0/css/font-awesome.min.css" rel="stylesheet">
+    <link rel="./public/css/index.css" href="">
+    
+    <!-- 配置Tailwind主题 -->
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        primary: '#4F46E5',
+                        secondary: '#EC4899',
+                        dark: '#1E293B',
+                        light: '#F8FAFC'
+                    },
+                    fontFamily: {
+                        sans: ['Inter', 'system-ui', 'sans-serif'],
+                    },
+                }
+            }
+        }
+    </script>
+    
+    <style type="text/tailwindcss">
+        @layer utilities {
+            .content-auto {
+                content-visibility: auto;
+            }
+            .lyric-line {
+                @apply py-2 px-4 transition-all duration-300 text-center text-gray-300;
+            }
+            .lyric-line.active {
+                @apply text-white font-semibold scale-105 bg-primary/20 rounded-lg;
+            }
+            .progress-thumb {
+                @apply absolute w-4 h-4 bg-white rounded-full shadow-md transform -translate-y-1/2 cursor-pointer transition-all duration-150 hover:scale-125;
+            }
+        }
+    </style>
+</head>
+<body class="bg-gradient-to-br from-dark to-gray-900 min-h-screen text-light font-sans">
+    <div class="container mx-auto px-4 py-8 max-w-4xl">
+        <!-- 播放器头部 -->
+        <header class="mb-8 text-center">
+            <h1 class="text-[clamp(1.5rem,3vw,2.5rem)] font-bold text-transparent bg-clip-text bg-gradient-to-r from-primary to-secondary mb-2">十年</h1>
+            <p class="text-gray-400 text-lg">演唱：陈奕迅</p>
+        </header>
+        
+        <!-- 主内容区 -->
+        <main class="bg-gray-800/50 rounded-2xl shadow-xl backdrop-blur-sm overflow-hidden border border-gray-700/50">
+            <div class="flex flex-col md:flex-row">
+                <!-- 专辑封面区域 -->
+                <div class="w-full md:w-1/3 p-6 flex items-center justify-center">
+                    <div class="relative w-64 h-64 md:w-48 md:h-48 rounded-full overflow-hidden border-4 border-primary/30 shadow-lg shadow-primary/20 animate-spin-slow">
+                        <img src="https://picsum.photos/seed/music/500/500" alt="知我专辑封面" class="w-full h-full object-cover">
+                        <div class="absolute inset-0 bg-gradient-to-t from-black/70 to-transparent"></div>
+                        <div class="absolute inset-0 flex items-center justify-center">
+                            <div class="w-12 h-12 bg-gray-900 rounded-full border-2 border-primary/50"></div>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- 歌词显示区域 -->
+                <div class="w-full md:w-2/3 p-6">
+                    <div class="lyrics-container h-64 md:h-72 overflow-hidden relative">
+                        <ul id="lrcList" class="lyric-list absolute w-full transition-transform duration-300 ease-out">
+                            <!-- 歌词将通过JavaScript动态插入 -->
+                        </ul>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- 控制区域 -->
+            <div class="px-6 pb-6">
+                <!-- 进度条 -->
+                <div class="relative h-1.5 bg-gray-700 rounded-full mb-4 cursor-pointer group" id="progressBar">
+                    <div class="absolute left-0 top-0 h-full bg-gradient-to-r from-primary to-secondary rounded-full" id="progressFilled" style="width: 0%"></div>
+                    <div class="progress-thumb left-0 top-1/2" id="progressThumb" style="left: 0%"></div>
+                    <div class="absolute bottom-full left-0 mb-2 opacity-0 group-hover:opacity-100 transition-opacity duration-200" id="progressTooltip">
+                        <span class="bg-gray-800 text-xs px-2 py-1 rounded">00:00</span>
+                    </div>
+                </div>
+                
+                <!-- 时间显示 -->
+                <div class="flex justify-between text-sm text-gray-400 mb-4">
+                    <span id="currentTime">00:00</span>
+                    <span id="duration">00:00</span>
+                </div>
+                
+                <!-- 控制按钮 -->
+                <div class="flex items-center justify-between">
+                    <div class="flex items-center space-x-4">
+                        <button id="shuffleBtn" class="text-gray-400 hover:text-white transition-colors">
+                            <i class="fa fa-random"></i>
+                        </button>
+                        <button id="prevBtn" class="text-gray-400 hover:text-white transition-colors">
+                            <i class="fa fa-step-backward"></i>
+                        </button>
+                    </div>
+                    
+                    <div class="flex items-center space-x-6">
+                        <button id="playPauseBtn" class="w-12 h-12 rounded-full bg-primary flex items-center justify-center text-white shadow-lg shadow-primary/20 hover:bg-primary/90 transition-all transform hover:scale-105">
+                            <i class="fa fa-play text-lg"></i>
+                        </button>
+                    </div>
+                    
+                    <div class="flex items-center space-x-4">
+                        <button id="nextBtn" class="text-gray-400 hover:text-white transition-colors">
+                            <i class="fa fa-step-forward"></i>
+                        </button>
+                        <button id="repeatBtn" class="text-gray-400 hover:text-white transition-colors">
+                            <i class="fa fa-repeat"></i>
+                        </button>
+                    </div>
+                </div>
+                
+                <!-- 音量控制 -->
+                <div class="flex items-center mt-6 space-x-3">
+                    <button id="muteBtn" class="text-gray-400 hover:text-white transition-colors">
+                        <i class="fa fa-volume-up" id="volumeIcon"></i>
+                    </button>
+                    <div class="relative w-32 h-1 bg-gray-700 rounded-full cursor-pointer" id="volumeBar">
+                        <div class="absolute left-0 top-0 h-full bg-gray-400 rounded-full" id="volumeFilled" style="width: 70%"></div>
+                        <div class="progress-thumb left-0 top-1/2" id="volumeThumb" style="left: 70%"></div>
+                    </div>
+                </div>
+            </div>
+        </main>
+        
+        <!-- 页脚 -->
+        <footer class="mt-8 text-center text-gray-500 text-sm">
+            <p>音乐播放器 &copy; 2023 | 使用现代Web技术构建</p>
+        </footer>
+    </div>
+
+    <!-- 音频元素 -->
+    <audio id="audioPlayer" src="./public/assets/十年-陈奕迅-80403-320.mp3"></audio>
+    <script src="./public/js/shinian.js"></script>
+    <script src="./public/js/index.js"></script>
+
+    <script>
+        // 歌词解析与同步逻辑
+        document.addEventListener('DOMContentLoaded', () => {
+            // 音频元素和DOM元素
+            const audioPlayer = document.getElementById('audioPlayer');
+            const playPauseBtn = document.getElementById('playPauseBtn');
+            const progressBar = document.getElementById('progressBar');
+            const progressFilled = document.getElementById('progressFilled');
+            const progressThumb = document.getElementById('progressThumb');
+            const progressTooltip = document.getElementById('progressTooltip');
+            const currentTimeEl = document.getElementById('currentTime');
+            const durationEl = document.getElementById('duration');
+            const prevBtn = document.getElementById('prevBtn');
+            const nextBtn = document.getElementById('nextBtn');
+            const shuffleBtn = document.getElementById('shuffleBtn');
+            const repeatBtn = document.getElementById('repeatBtn');
+            const muteBtn = document.getElementById('muteBtn');
+            const volumeIcon = document.getElementById('volumeIcon');
+            const volumeBar = document.getElementById('volumeBar');
+            const volumeFilled = document.getElementById('volumeFilled');
+            const volumeThumb = document.getElementById('volumeThumb');
+            const lrcList = document.getElementById('lrcList');
+            
+            // 歌词数据
+			const lrc = lrcc
+            // const lrc = "[00:33.39]月夕江皱秋波\n[00:36.120]满船清梦压星河\n[00:38.970]但有夜雀无人和悲歌\n[00:44.640]削桐作琴看山色\n[00:47.940]忽闻有长歌\n[00:50.310]蓑衣沾露渔樵夜归客\n[00:55.800]和青山奏江河\n[00:58.977]我知青山江河乐\n[01:01.790]抚琴为人无人知我乐\n[01:05.596]“洋洋兮又复巍峨”\n[01:10.754]来客忽笑我\n[01:13.156]声声所念来人皆可得\n[01:18.287]徒余留明月忆往昔\n[01:22.156]温酒会知音\n[01:25.096]借问人间知我者能有几\n[01:29.718]三尺瑶琴碎骨兮\n[01:33.617]似绝弦断悲心\n[01:36.468]孑然一身苍茫天地兮\n[02:04.367]天即亮草霜凉\n[02:07.427]弦上心音为谁断\n[02:10.79]薄雾阑珊不觉琴音乱\n[02:16.091]待至来年又月圆\n[02:19.360]海棠花烂漫\n[02:21.794]再抚七弦阔阔与君谈\n[02:26.864]徒余留明月忆往昔\n[02:30.734]温酒会知音\n[02:33.644]借问人间知我者能有几\n[02:38.265]三尺瑶琴碎骨兮\n[02:42.197]似绝弦断悲心\n[02:45.045]孑然一身苍茫天地兮\n[02:49.727]春秋转旧人不在孤冢寒\n[02:53.295]高山流水只为君挽\n[02:56.388]残梦回还曲终不复弹\n[03:01.637]徒余留明月忆往昔\n[03:06.462]温酒会知音\n[03:09.311]借问人间知我者能有几\n[03:13.990]三尺瑶琴碎骨兮\n[03:17.890]似绝弦断悲心\n[03:20.774]孑然一身苍茫天地兮\n[03:25.424]徒余留明月忆往昔\n[03:29.264]温酒会知音\n[03:32.084]借问人间知我者能有几\n[03:36.795]三尺瑶琴碎骨兮\n[03:40.578]似绝弦断悲心\n[03:43.545]孑然一身苍茫天地兮\n[03:47.988] la~\n[03:48.045]吉他：小 E、王朝\n[03:48.526]混音/母带：丁晨哲\n[03:52.316]监制：依酱\n[03:52.316]企宣：李喆渊\n[03:54.616]出品人：赵宗/唐晶晶\n[03:56.616]出品：网易音乐人x青云LAB";
+            
+            // 解析歌词
+            const parsedLyrics = parseLyrics(lrc);
+
+            console.log(parsedLyrics, '====parsedLyrics=====')
+            
+            // 渲染歌词
+            renderLyrics(parsedLyrics);
+            
+            // 播放/暂停按钮事件
+            playPauseBtn.addEventListener('click', togglePlayPause);
+            
+            // 进度条事件
+            progressBar.addEventListener('click', updateProgress);
+            progressBar.addEventListener('mousemove', showProgressTooltip);
+            progressBar.addEventListener('mouseleave', hideProgressTooltip);
+            
+            // 音量控制事件
+            volumeBar.addEventListener('click', updateVolume);
+            
+            // 音频时间更新事件
+            audioPlayer.addEventListener('timeupdate', updateTime);
+            
+            // 音频加载完成事件
+            audioPlayer.addEventListener('loadedmetadata', () => {
+                durationEl.textContent = formatTime(audioPlayer.duration);
+            });
+            
+            // 音频播放结束事件
+            audioPlayer.addEventListener('ended', () => {
+                playPauseBtn.innerHTML = '<i class="fa fa-play text-lg"></i>';
+            });
+            
+            // 播放/暂停切换函数
+            function togglePlayPause() {
+                if (audioPlayer.paused) {
+                    audioPlayer.play();
+                    playPauseBtn.innerHTML = '<i class="fa fa-pause text-lg"></i>';
+                } else {
+                    audioPlayer.pause();
+                    playPauseBtn.innerHTML = '<i class="fa fa-play text-lg"></i>';
+                }
+            }
+            
+            // 更新进度条
+            function updateProgress(e) {
+                const rect = progressBar.getBoundingClientRect();
+                const pos = (e.clientX - rect.left) / rect.width;
+                audioPlayer.currentTime = pos * audioPlayer.duration;
+            }
+            
+            // 显示进度提示
+            function showProgressTooltip(e) {
+                const rect = progressBar.getBoundingClientRect();
+                const pos = (e.clientX - rect.left) / rect.width;
+                const seconds = pos * audioPlayer.duration;
+                progressTooltip.style.left = `${e.clientX - rect.left}px`;
+                progressTooltip.querySelector('span').textContent = formatTime(seconds);
+                progressTooltip.style.opacity = '1';
+            }
+            
+            // 隐藏进度提示
+            function hideProgressTooltip() {
+                progressTooltip.style.opacity = '0';
+            }
+            
+            // 更新音量
+            function updateVolume(e) {
+                const rect = volumeBar.getBoundingClientRect();
+                const pos = (e.clientX - rect.left) / rect.width;
+                audioPlayer.volume = pos;
+                updateVolumeUI(pos);
+            }
+            
+            // 更新音量UI
+            function updateVolumeUI(volume) {
+                volumeFilled.style.width = `${volume * 100}%`;
+                volumeThumb.style.left = `${volume * 100}%`;
+                
+                if (volume > 0.7) {
+                    volumeIcon.className = 'fa fa-volume-up';
+                } else if (volume > 0) {
+                    volumeIcon.className = 'fa fa-volume-down';
+                } else {
+                    volumeIcon.className = 'fa fa-volume-off';
+                }
+            }
+            
+            // 更新时间和高亮歌词
+            function updateTime() {
+                const currentTime = audioPlayer.currentTime;
+                currentTimeEl.textContent = formatTime(currentTime);
+                
+                // 更新进度条
+                const progressPercent = (currentTime / audioPlayer.duration) * 100;
+                progressFilled.style.width = `${progressPercent}%`;
+                progressThumb.style.left = `${progressPercent}%`;
+                
+                // 高亮当前歌词
+                highlightCurrentLyric(currentTime);
+            }
+            
+            // 格式化时间为 MM:SS
+            function formatTime(seconds) {
+                const minutes = Math.floor(seconds / 60);
+                const remainingSeconds = Math.floor(seconds % 60);
+                return `${minutes.toString().padStart(2, '0')}:${remainingSeconds.toString().padStart(2, '0')}`;
+            }
+            
+            // 解析歌词
+            function parseLyrics(lrcText) {
+                const lines = lrcText.split('\n');
+                const lyrics = [];
+                
+                lines.forEach(line => {
+                    // 匹配时间标签和歌词文本
+                    const timeMatch = line.match(/\[(\d{2}):(\d{2})\.(\d{2,3})\]/);
+                    if (timeMatch) {
+                        const minutes = parseInt(timeMatch[1]);
+                        const seconds = parseInt(timeMatch[2]);
+                        const milliseconds = parseInt(timeMatch[3]);
+                        const time = minutes * 60 + seconds + milliseconds / (timeMatch[3].length === 2 ? 100 : 1000);
+                        
+                        // 提取歌词文本
+                        const text = line.replace(timeMatch[0], '').trim();
+                        if (text) {
+                            lyrics.push({ time, text });
+                        }
+                    }
+                });
+                
+                return lyrics;
+            }
+            
+            // 渲染歌词
+            function renderLyrics(lyrics) {
+                lrcList.innerHTML = '';
+                let frag = document.createDocumentFragment();
+                
+                lyrics.forEach((line, index) => {
+                    const li = document.createElement('li');
+                    li.className = 'lyric-line';
+                    li.textContent = line.text;
+                    li.dataset.time = line.time;
+                    li.dataset.index = index;
+                    frag.appendChild(li);
+                    // lrcList.appendChild(li);
+                });
+                lrcList.appendChild(frag);
+            }
+            
+            // 高亮当前歌词
+            function highlightCurrentLyric(currentTime) {
+                const lines = document.querySelectorAll('.lyric-line');
+                let currentLineIndex = -1;
+                
+                // 查找当前应该高亮的行
+                for (let i = 0; i < lines.length; i++) {
+                    if (i < lines.length - 1 && currentTime >= lines[i].dataset.time && currentTime < lines[i + 1].dataset.time) {
+                        currentLineIndex = i;
+                        break;
+                    } else if (i === lines.length - 1 && currentTime >= lines[i].dataset.time) {
+                        currentLineIndex = i;
+                        break;
+                    }
+                }
+                
+                // 移除所有高亮
+                lines.forEach(line => line.classList.remove('active'));
+                
+                // 添加高亮并滚动到视图
+                if (currentLineIndex >= 0) {
+                    const currentLine = lines[currentLineIndex];
+                    currentLine.classList.add('active');
+                    
+                    // 平滑滚动到当前歌词
+                    const container = document.querySelector('.lyrics-container');
+                    const lineHeight = currentLine.offsetHeight;
+                    const containerHeight = container.offsetHeight;
+                    const scrollPosition = currentLine.offsetTop - containerHeight / 2 + lineHeight / 2;
+                    
+                    container.scrollTo({
+                        top: scrollPosition,
+                        behavior: 'smooth'
+                    });
+                }
+            }
+        });
+    </script>
+</body>
+</html>    

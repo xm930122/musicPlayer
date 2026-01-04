@@ -1,0 +1,12 @@
+.lyric-list {
+    transition: 0.2s;
+
+}
+
+.lyric-list li {
+    transition: 0.2s;
+}
+
+lyric-line.active {
+    /* transform: scale(1.2); */
+}
